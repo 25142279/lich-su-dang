@@ -735,7 +735,7 @@ function renderQuestion(){
   }
 
   $("prevBtn").disabled = quiz.idx === 0;
-  $("nextBtn").textContent = quiz.idx === tot - 1 ? "Xem lại / Nộp bài" : "Câu tiếp →";
+  $("nextBtn").textContent = quiz.idx === tot - 1 ? "Xem lại / Nộp bài" : "Câu tiếp";
 
   const grid = $("numGrid"); grid.innerHTML = "";
   quiz.items.forEach((x, i) => {
