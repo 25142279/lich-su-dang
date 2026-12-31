@@ -1,0 +1,381 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Ngân Hàng Lịch Sử Đảng CSVN — 200 Câu + Sổ Tay Tổng Hợp</title>
+<link rel="icon" href="assets/icon.ico" />
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>
+/* Áp chủ đề ngay để tránh chớp trắng khi vào trang (đặt trước CSS xong = ở cuối head là đủ nhanh) */
+(function(){
+  try{
+    var t = localStorage.getItem('lsd_theme');
+    if(t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  }catch(e){}
+})();
+</script>
+</head>
+<body>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div id="mbg" class="mbg hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mdl">
+    <h3 id="mTitle" style="margin-bottom:8px"></h3>
+    <div id="mBody" style="font-size:14px;color:var(--mut);margin-bottom:14px"></div>
+    <div id="mBtns" class="row" style="justify-content:flex-end"></div>
+  </div>
+</div>
+<input type="file" id="fProg" accept=".json,application/json" class="hidden" />
+<input type="file" id="fPack" accept=".json,application/json" class="hidden" />
+
+<div id="envBan" class="banner hidden">
+  <div class="banner-in">
+    <span>⚠️ Đang chạy trong khung nhúng (iframe / Google Sites) nên trình duyệt có thể xóa <code>localStorage</code> khi tải lại. Hãy tải file <code>.html</code> về mở trực tiếp hoặc dùng tab <strong>Sao lưu &amp; Mở rộng</strong>.</span>
+    <button type="button" class="btn bsm" id="closeBan">Đã hiểu</button>
+  </div>
+</div>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand" id="brandBtn">
+      <div class="logo">LSĐ</div>
+      <div>
+        <div style="font-weight:800;font-size:14.5px">Ngân Hàng Lịch Sử Đảng CSVN</div>
+        <div id="topSub" style="font-size:11.5px;color:var(--mut)">200 Câu + Sổ Tay 15 Chuyên Đề · LLCT220514</div>
+      </div>
+    </div>
+    <div class="top-r">
+    <nav class="tabs" id="navTabs" aria-label="Điều hướng chính">
+      <button type="button" class="tab active" data-t="tQuiz" aria-controls="tQuiz" aria-selected="true">📝 Làm bài</button>
+      <button type="button" class="tab" data-t="tBook" aria-controls="tBook" aria-selected="false">📚 Sổ tay Tổng hợp</button>
+      <button type="button" class="tab" data-t="tHist" aria-controls="tHist" aria-selected="false">📊 Lịch sử &amp; Tiến độ</button>
+      <button type="button" class="tab" data-t="tBack" aria-controls="tBack" aria-selected="false">🛡️ Sao lưu &amp; Mở rộng</button>
+      <button type="button" class="tab" data-t="tAI" aria-controls="tAI" aria-selected="false">🤖 AI Gia sư</button>
+    </nav>
+    <button type="button" class="themebtn" id="themeBtn" title="Chuyển giao diện Sáng/Tối" aria-label="Chuyển giao diện Sáng/Tối">🌙</button>
+    </div>
+  </div>
+</header>
+
+<div id="retBar" class="ret hidden">
+  <span id="retTxt">← Quay lại câu [Q01]</span>
+  <button type="button" class="btn bsm ba" id="retBtn">Quay lại ngay</button>
+</div>
+
+<main class="wrap">
+  <!-- TAB 1: LÀM BÀI -->
+  <section id="tQuiz" role="tabpanel">
+    <div id="vSetup" class="narrow">
+      <div id="resBox" class="resume bet hidden">
+        <div>
+          <div style="font-weight:700;color:var(--n);font-size:14px">🔄 Bạn có một bài đang làm dở</div>
+          <div id="resMeta" style="font-size:12.5px"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn bsm" id="dropRes">Hủy bỏ</button>
+          <button type="button" class="btn bsm bn" id="contRes">Tiếp tục bài</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="bet">
+          <span class="pill pp">🎯 Mục tiêu phòng thi: 27+ / 30 (90%)</span>
+          <span class="pill pa">50% Nhớ · 30% Hiểu · 20% Vận dụng</span>
+        </div>
+        <h1 style="margin-top:8px">Luyện Thi Trắc Nghiệm Lịch Sử Đảng CSVN</h1>
+        <div class="g4">
+          <div class="stat c-p"><div class="sv" id="kTot">200</div><div class="sl">Tổng kho câu</div></div>
+          <div class="stat c-n"><div class="sv" id="kSeen" style="color:var(--n)">0/200</div><div class="sl">Đã gặp</div></div>
+          <div class="stat c-r"><div class="sv" id="kWr" style="color:var(--r)">0</div><div class="sl">Kho câu đang sai</div></div>
+          <div class="stat c-a"><div class="sv" id="kAtt" style="color:var(--a)">0</div><div class="sl">Số lượt thi</div></div>
+          <div class="stat c-n"><div class="sv" id="kDue" style="color:var(--n)">0</div><div class="sl">Đến hạn ôn</div></div>
+        </div>
+
+        <div style="font-weight:700;font-size:13.5px;margin-top:14px">Chọn chế độ luyện tập:</div>
+        <div id="modeList" role="radiogroup" aria-label="Chọn chế độ luyện tập">
+          <label class="mode active" data-m="mix30">
+            <input type="radio" name="qm" value="mix30" checked />
+            <div><strong>Đề trộn chuẩn 30 câu (10 K1 + 10 K2 + 10 K3)</strong><div style="font-size:12.5px;color:var(--mut)">Ưu tiên câu chưa gặp &amp; câu từng sai; xáo thứ tự câu và xáo vị trí 4 đáp án A–D.</div></div>
+          </label>
+          <label class="mode" data-m="block">
+            <input type="radio" name="qm" value="block" />
+            <div style="width:100%">
+              <strong>Luyện theo Khối kiến thức (K1 / K2 / K3)</strong>
+              <div class="sub-cfg">
+                <label>Khối: <select id="selBlk"><option value="1">Khối 1: Nhập môn &amp; Ch.I (1930–1945)</option><option value="2">Khối 2: Chương II (1945–1975)</option><option value="3">Khối 3: Chương III (1975–nay)</option></select></label>
+                <label>Số câu: <select id="selCnt"><option value="15">15 câu</option><option value="25" selected>25 câu</option><option value="40">40 câu</option><option value="50">50 câu</option><option value="0">Toàn khối</option></select></label>
+              </div>
+            </div>
+          </label>
+          <label class="mode" data-m="weak">
+            <input type="radio" name="qm" value="weak" />
+            <div><strong>Vá lỗ hổng (rút kho câu đang sai)</strong><div id="weakDesc" style="font-size:12.5px;color:var(--mut)">Ưu tiên rút các câu đang sai.</div></div>
+          </label>
+          <label class="mode" data-m="due">
+            <input type="radio" name="qm" value="due" />
+            <div><strong>⏰ Ôn tập đến hạn (trí nhớ ngắt quãng)</strong><div id="dueDesc" style="font-size:12.5px;color:var(--mut)">Các câu đã học đến hạn ôn lại.</div></div>
+          </label>
+        </div>
+
+        <label class="tog"><span><strong>Ẩn nhãn khối &amp; mức độ khi thi</strong> (giống phòng thi thật)</span><input type="checkbox" id="chkHide" checked /></label>
+        <label class="tog"><span><strong>Đồng hồ đếm ngược</strong> (≈1 phút/câu, tối đa 30 phút; tự nộp khi hết giờ)</span><input type="checkbox" id="chkTmr" checked /></label>
+        <label class="tog"><span><strong>Phản hồi ngay khi chọn</strong> (luyện tập — hiện đáp án &amp; giải thích, không tính giờ)</span><input type="checkbox" id="chkInst" /></label>
+        <button type="button" class="btn bp blg" id="startBtn" style="width:100%;margin-top:14px">🚀 Bắt đầu làm bài</button>
+        <div style="text-align:center;font-size:12px;color:var(--mut);margin-top:8px">Phím tắt: <strong>A–D</strong> / <strong>1–4</strong> chọn · <strong>←/→</strong> chuyển câu · <strong>F</strong> gắn cờ 🚩 · <strong>?</strong> trợ giúp</div>
+      </div>
+    </div>
+
+    <div id="vQuiz" class="hidden">
+      <div class="bet" style="margin-bottom:8px">
+        <div class="row">
+          <span class="pill pn" id="qMode">Đề trộn 30 câu</span>
+          <strong id="qStep" style="font-size:13.5px">Câu 1 / 30</strong>
+          <span class="pill" id="qDone">Đã chọn: 0/30</span>
+        </div>
+        <div class="row">
+          <span class="tmr hidden" id="tmrBox" role="timer" aria-label="Thời gian còn lại">30:00</span>
+          <button type="button" class="btn bsm" id="kbdHelp" title="Phím tắt (?)" aria-label="Xem bảng phím tắt">⌨️</button>
+          <button type="button" class="btn bsm" id="flgTop" aria-pressed="false">🚩 Gắn cờ</button>
+          <button type="button" class="btn bsm bp" id="subTop">Nộp bài</button>
+        </div>
+      </div>
+      <div class="pt"><div class="pf" id="pFill" style="width:0%"></div></div>
+      <div class="qlay">
+        <div class="card">
+          <div class="bet">
+            <div class="row">
+              <span class="pill pp" id="qNum">Câu 1</span>
+              <span class="pill pn hidden" id="qBlk"></span>
+              <span class="pill pa hidden" id="qLvl"></span>
+            </div>
+            <button type="button" class="btn bsm" id="flgCard" aria-pressed="false">🚩 Gắn cờ xem lại</button>
+          </div>
+          <div class="qstem" id="qStem" aria-live="polite"></div>
+          <div id="qOpts" role="group" aria-label="Các đáp án"></div>
+          <div id="qFb" class="fb hidden" aria-live="polite"></div>
+          <div class="bet" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)">
+            <button type="button" class="btn" id="prevBtn">← Câu trước</button>
+            <button type="button" class="btn bp" id="nextBtn">Câu tiếp →</button>
+          </div>
+        </div>
+        <aside class="card" style="padding:14px">
+          <div class="bet"><strong style="font-size:13.5px">Lưới câu hỏi</strong><span class="pill pa hidden" id="flgCnt">0 🚩</span></div>
+          <div class="ngrid" id="numGrid"></div>
+          <button type="button" class="btn bp" id="subSide" style="width:100%;margin-top:12px">Nộp bài</button>
+        </aside>
+      </div>
+    </div>
+
+    <div id="vRev" class="hidden narrow" style="max-width:100%">
+      <div class="card bet">
+        <div>
+          <span class="pill pg" id="rGoal">Đạt mục tiêu</span>
+          <div style="display:flex;align-items:baseline;gap:8px;margin-top:6px">
+            <span id="rScore" style="font-size:38px;font-weight:800;line-height:1">27</span>
+            <span id="rTotal" style="font-size:19px;font-weight:700;color:var(--mut)">/ 30</span>
+            <span id="rPct" style="font-size:16px;font-weight:700;color:var(--p)">(90%)</span>
+          </div>
+          <div id="rMeta" style="font-size:12.5px;color:var(--mut);margin-top:4px"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn ba" id="rRetry">🎯 Làm lại câu sai</button>
+          <button type="button" class="btn bp" id="rNew">🔀 Đề mới</button>
+          <button type="button" class="btn" id="rHome">← Màn hình chính</button>
+        </div>
+      </div>
+
+      <div class="card" id="rAiCard" style="border:2px solid var(--n)">
+        <div class="bet">
+          <div>
+            <span class="pill pn">🤖 GIA SƯ AI</span>
+            <div style="font-size:12.5px;color:var(--mut);margin-top:3px">AI chỉ ra chỗ còn yếu/thiếu trong lượt này và cách giải quyết (kết quả được lưu kèm lượt làm).</div>
+          </div>
+          <button type="button" class="btn bn" id="rAiBtn">🤖 Phân tích ngay</button>
+        </div>
+        <div id="rAiBox" style="margin-top:10px"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px">
+        <div class="card"><h3 style="font-size:14.5px;margin-bottom:8px">Theo Khối kiến thức</h3><div id="rBlkB"></div></div>
+        <div class="card"><h3 style="font-size:14.5px;margin-bottom:8px">Theo Mức độ tư duy</h3><div id="rLvlB"></div></div>
+      </div>
+
+      <div class="card" style="border:2px solid var(--p)">
+        <div class="bet">
+          <div>
+            <span class="pill pp">🧬 MÃ LOG CHẨN ĐOÁN (LSD_LOG_V4)</span>
+            <div style="font-size:12.5px;color:var(--mut);margin-top:3px">Bấm sao chép rồi dán gửi gia sư để phân tích lỗ hổng.</div>
+          </div>
+          <button type="button" class="btn bp" id="copyLog">📋 Sao chép Mã Log V4</button>
+        </div>
+        <textarea class="ta ta-dark" id="logBox" readonly></textarea>
+      </div>
+
+      <div class="card">
+        <div class="bet" style="margin-bottom:12px">
+          <h3>Xem lại từng câu (bấm 📖 để nhảy thẳng sang Sổ tay)</h3>
+          <div class="row" id="revFlt">
+            <button type="button" class="btn bsm bp" data-rf="all">Tất cả</button>
+            <button type="button" class="btn bsm" data-rf="wrong">Sai &amp; Bỏ trống</button>
+            <button type="button" class="btn bsm" data-rf="flagged">Gắn cờ 🚩</button>
+          </div>
+        </div>
+        <div id="revList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SỔ TAY TỔNG HỢP -->
+  <section id="tBook" class="hidden" role="tabpanel">
+    <div class="narrow">
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="bet">
+          <h2>📚 Sổ Tay Tổng Hợp — 15 Chuyên Đề Cốt Lõi</h2>
+          <span class="pill pg" id="hbMast">Đã thuộc: 0 / 15</span>
+        </div>
+        <input type="search" id="hbSrch" class="srch" aria-label="Tìm kiếm sổ tay" placeholder="🔍 Tìm từ khóa, năm, sự kiện (không cần gõ dấu — vd: cuong linh, 1946, DH VI...)" />
+        <div class="row" id="hbFlt">
+          <button type="button" class="btn bsm bp" data-hf="ALL">Tất cả (15)</button>
+          <button type="button" class="btn bsm" data-hf="1">Khối 1 (5)</button>
+          <button type="button" class="btn bsm" data-hf="2">Khối 2 (5)</button>
+          <button type="button" class="btn bsm" data-hf="3">Khối 3 (5)</button>
+          <button type="button" class="btn bsm" data-hf="WRONG">Chỉ hiện mục có câu sai</button>
+        </div>
+      </div>
+      <div id="hbList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LỊCH SỬ & TIẾN ĐỘ -->
+  <section id="tHist" class="hidden" role="tabpanel">
+    <div class="narrow">
+      <div class="card">
+        <h2>📊 Tổng quan tiến độ học tập</h2>
+        <div class="g4">
+          <div class="stat c-n"><div class="sv" id="hSeen" style="color:var(--n)">0/200</div><div class="sl">Đã gặp</div></div>
+          <div class="stat c-r"><div class="sv" id="hWr" style="color:var(--r)">0</div><div class="sl">Câu đang sai</div></div>
+          <div class="stat c-p"><div class="sv" id="hAvg">0%</div><div class="sl">Điểm TB</div></div>
+          <div class="stat c-g"><div class="sv" id="hMast" style="color:var(--g)">0/15</div><div class="sl">Thẻ đã thuộc</div></div>
+          <div class="stat c-n"><div class="sv" id="hStreak" style="color:var(--n)">0</div><div class="sl">Chuỗi ngày học</div></div>
+        </div>
+        <div id="hToday" style="font-size:12.5px;color:var(--mut);margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:8px">📚 Tỉ lệ đúng theo chuyên đề (s01–s15)</h3>
+        <div id="hTopicB"></div>
+      </div>
+      <div class="card">
+        <div class="bet" style="margin-bottom:10px">
+          <h2>🕒 Các lượt làm đã lưu</h2>
+          <span class="pill" id="hCnt">0 lượt</span>
+        </div>
+        <div id="hList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SAO LƯU & MỞ RỘNG KHO CÂU -->
+  <section id="tBack" class="hidden" role="tabpanel">
+    <div class="narrow">
+      <div class="card">
+        <h2>🛡️ Sao lưu &amp; Khôi phục tiến độ (.json)</h2>
+        <p style="font-size:13.5px;color:var(--mut);margin:6px 0 12px">Mọi lịch sử, bài đang làm dở, kho câu sai và thẻ đã thuộc được tự động lưu vào <code>localStorage</code>. Xuất file <code>.json</code> để chuyển máy hoặc phòng xóa cache.</p>
+        <div class="row">
+          <button type="button" class="btn bn" id="expProg">💾 Xuất tiến độ (.json)</button>
+          <button type="button" class="btn" id="impProg">📂 Nhập tiến độ (.json)</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📥 Nạp kho câu sai từ Mã Log (V3 / V4)</h3>
+        <textarea id="impLogTa" class="ta" aria-label="Dán Mã Log V4" placeholder="Dán chuỗi [LSD_LOG_V4]...[/LSD_LOG_V4] vào đây..."></textarea>
+        <button type="button" class="btn ba" id="impLogBtn" style="margin-top:8px">Nạp kho câu sai</button>
+      </div>
+
+      <div class="card" style="border-color:#9CB9D9">
+        <div class="bet">
+          <h3 style="color:var(--n)">➕ Nhập gói câu hỏi mở rộng (.json)</h3>
+          <span class="pill pn" id="packStat">Hiện có: 200 câu (mặc định 200 + mở rộng 0)</span>
+        </div>
+        <p style="font-size:13px;color:var(--mut);margin:6px 0 8px">Chọn file <code>.json</code> hoặc dán mảng câu hỏi cùng định dạng <code>[id, block, level, refId, q, [o0,o1,o2,o3], ans, exp]</code> để cộng dồn ngay vào ngân hàng. ID gói mở rộng dùng từ <code>Q201</code> trở lên (không ghi đè Q01–Q200).</p>
+        <div class="row">
+          <button type="button" class="btn bn bsm" id="impPackFile">📂 Chọn file gói câu (.json)</button>
+          <button type="button" class="btn bsm" id="showSample">👁️ Xem định dạng mẫu</button>
+          <button type="button" class="btn bsm br" id="resetPack">↺ Đặt lại kho mặc định (200 câu)</button>
+        </div>
+        <textarea id="packTa" class="ta" aria-label="Dán mảng JSON gói câu hỏi" placeholder='Dán mảng JSON câu hỏi mở rộng vào đây, ví dụ: [["Q201",1,0,"s01","Câu hỏi...",["A","B","C","D"],0,"Giải thích."]]'></textarea>
+        <button type="button" class="btn bp" id="impPackText" style="margin-top:8px">Cộng dồn từ ô JSON</button>
+      </div>
+
+      <div class="card" style="border-color:#F2B8B5">
+        <h3 style="color:var(--r)">🗑️ Xóa toàn bộ tiến độ</h3>
+        <p style="font-size:13px;color:var(--mut);margin:6px 0 10px">Xóa lịch sử thi, bài đang làm dở, kho câu sai và trạng thái đã thuộc (giữ nguyên kho câu hỏi mặc định và gói câu mở rộng đã nhập).</p>
+        <button type="button" class="btn br" id="resetBtn">Xóa toàn bộ tiến độ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: AI GIA SƯ -->
+  <section id="tAI" class="hidden" role="tabpanel">
+    <div class="narrow">
+      <div class="card" id="aiDiagCard">
+        <div class="bet">
+          <div>
+            <h2>🤖 AI chẩn đoán điểm yếu</h2>
+            <div style="font-size:12.5px;color:var(--mut);margin-top:2px">Chọn một lượt làm → AI chỉ ra chỗ còn yếu/thiếu → gợi ý cách giải quyết.</div>
+          </div>
+          <span class="pill" id="aiState">Chưa cấu hình</span>
+        </div>
+        <div class="row" style="margin:10px 0">
+          <select id="aiAttSel" class="slc" aria-label="Chọn lượt làm để chẩn đoán" style="flex:1;min-width:220px"></select>
+          <button type="button" class="btn bp" id="aiDiagBtn">🤖 Phân tích lượt đang chọn</button>
+        </div>
+        <div id="aiDiag"></div>
+      </div>
+
+      <div class="card" id="aiGenCard" style="border-color:#9CB9D9">
+        <h2>➕ AI tạo câu hỏi mới theo chuyên đề</h2>
+        <div style="font-size:12.5px;color:var(--mut);margin:4px 0 10px">Câu mới được kiểm tra định dạng, chống trùng với kho, tự gán ID từ <code>Q201</code> trở lên và thêm thẳng vào kho (lưu trong tiến độ). Nên tạo câu cho đúng chuyên đề bạn đang yếu → luyện ngay.</div>
+        <div class="aiGenGrid">
+          <label>Chuyên đề<select id="aiGenTopic" class="slc"></select></label>
+          <label>Số câu<select id="aiGenCnt" class="slc"><option value="3">3 câu</option><option value="5" selected>5 câu</option><option value="8">8 câu</option><option value="10">10 câu</option></select></label>
+          <label>Mức độ<select id="aiGenLvl" class="slc"><option value="-1" selected>Trộn cả 3 mức</option><option value="0">Nhớ</option><option value="1">Hiểu</option><option value="2">Vận dụng</option></select></label>
+          <button type="button" class="btn bp" id="aiGenBtn">✨ AI soạn câu</button>
+        </div>
+        <div id="aiGenMsg" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="border-color:#F2B8B5">
+        <h2>🔑 Cấu hình API (chỉ lưu trên máy này)</h2>
+        <div style="font-size:12.5px;color:var(--mut);margin:4px 0 10px">App gọi API thẳng từ trình duyệt tới nhà cung cấp (OpenAI-compatible). Khóa API nằm trong <code>localStorage</code> của máy bạn, <strong>không</strong> ghi vào file Xuất tiến độ và không nằm trên GitHub. Trên điện thoại nên dùng khóa riêng cho việc này.</div>
+        <div class="aiCfgGrid">
+          <label>Nhà cung cấp<select id="aiPreset" class="slc"></select></label>
+          <label>Base URL<input type="url" id="aiBase" class="srch" placeholder="https://api.openai.com/v1" autocomplete="off" /></label>
+          <label>Model<input type="text" id="aiModel" class="srch" placeholder="gpt-4o-mini" autocomplete="off" /></label>
+          <label>API Key<input type="password" id="aiKey" class="srch" placeholder="sk-..." autocomplete="off" /></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn bp" id="aiSave">💾 Lưu cấu hình</button>
+          <button type="button" class="btn bn" id="aiTest">🔌 Kiểm tra kết nối</button>
+          <span id="aiCfgMsg" style="font-size:12.5px"></span>
+        </div>
+        <label class="tog" style="margin-top:10px"><span><strong>Tự động chẩn đoán sau mỗi lần nộp bài</strong> (tốn thêm 1 lần gọi API mỗi bài)</span><input type="checkbox" id="aiAuto" /></label>
+      </div>
+
+      <div class="card">
+        <h2>🗂️ Lịch sử chẩn đoán đã lưu</h2>
+        <div id="aiHist"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="assets/data/handbook.js"></script>
+<script src="assets/data/questions-base.js"></script>
+<script src="assets/data/questions-ext.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/ai.js"></script>
+</body>
+</html>
