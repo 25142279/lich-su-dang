@@ -50,7 +50,6 @@ Gói câu mở rộng cũ (nếu trước đây bạn đã nhập ID Q76+) sẽ 
 Chạy `node tests/check-data.js` (Node thuần, không cần cài gì). Kiểm tra 200 câu + 15 chuyên đề: cấu trúc, ID trùng, đáp án trùng, câu trùng, phân bố khối/mức độ/chuyên đề khớp README, handbook hợp lệ. Exit code 1 nếu có lỗi.
 
 ## Đưa lên GitHub Pages (dùng trên điện thoại)
-
 App dùng đường dẫn tương đối (`assets/...`) và không cần build nên đẩy thẳng cả thư mục lên GitHub là chạy.
 
 1. Tạo repo mới **Public** trên GitHub, đặt tên không dấu, vd `lich-su-dang`.
@@ -92,6 +91,8 @@ Lưu ý:
   - Tab **Lịch sử → Xem lại** có khung "🤖 Gia sư AI" với nút **Phân tích ngay**; kết quả (tóm tắt, điểm mạnh, chuyên đề yếu, lỗ hổng kiến thức, kế hoạch) được lưu kèm lượt làm trong `aiLog` (tối đa 20 mục), có nút **📖 Xem sổ tay**, **🎯 Luyện ngay chuyên đề yếu** và **➕ AI tạo 5 câu** cho chuyên đề đó.
   - Tab **🤖 AI Gia sư**: chọn lượt làm bất kỳ để phân tích lại, bật **Tự động chẩn đoán sau mỗi lần nộp bài**, và **AI tạo câu hỏi mới** theo chuyên đề (3/5/8/10 câu, mức Nhớ/Hiểu/Vận dụng hoặc trộn). Câu mới đi qua kiểm tra định dạng + chống trùng câu đã có rồi mới vào kho (ID từ Q201).
   - Cấu hình API (preset, Base URL, model, key) lưu riêng ở `localStorage` key `lsd_ai_cfg` — **không** đi kèm file Xuất tiến độ. Lịch sử chẩn đoán thì được xuất/nhập cùng tiến độ.
+  - **Cổng API không có CORS** (vd. cổng trung gian kiểu kivonel): dùng preset **🔧 Proxy Cloudflare Worker** — app có sẵn mã Worker (thêm CORS, tùy chọn giấu API key trong `SECRET`), hướng dẫn từng bước trong tab AI → 🛠️.
+  - **Tiết kiệm token (mặc định bật)**: lược bớt nội dung gửi đi (chỉ 10 câu sai đầu, 3 mục sổ tay/chuyên đề, cắt giải thích) — nên giữ bật khi dùng gói free.
   - Chế độ AI không cấu hình vẫn hoạt động bình thường: mọi tính năng cũ không đổi.
 
 - Giao diện: thêm nút chuyển giao diện Sáng/Tối ở header (id `themeBtn`, icon 🌙/☀️); mặc định theo hệ thống (`prefers-color-scheme`), lựa chọn được lưu ở `localStorage` key `lsd_theme` (khác key tiến độ `lsd_75_v4_state`); không cần mạng.
