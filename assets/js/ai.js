@@ -55,8 +55,7 @@ async function aiFetchChat(messages, opts){
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + cfg.key,
-        "X-Title": "Lich Su Dang - On thi"
+        "Authorization": "Bearer " + cfg.key
       },
       body: JSON.stringify(body),
       signal: ac.signal
