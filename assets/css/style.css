@@ -134,6 +134,7 @@
   #aiDiag ul,#rAiBox ul{margin:2px 0;padding-left:20px;font-size:13.5px}
   #aiDiag li,#rAiBox li{margin-bottom:4px}
   .aiwt{padding:8px 11px;border:1px solid var(--bd);border-radius:9px;background:var(--bg);margin-top:6px;font-size:13.5px}
+  #aiWorkerCode{white-space:pre-wrap;word-break:break-word}
   @media(max-width:560px){.aiGenGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.aiGenGrid label:first-child{grid-column:1/-1}.aiGenGrid .btn{grid-column:1/-1}.aiCfgGrid{grid-template-columns:minmax(0,1fr)}}
   /* Mobile: cho dải tab co lại (cuộn ngang) thay vì đẩy cả header tràn màn hình */
   @media(max-width:480px){

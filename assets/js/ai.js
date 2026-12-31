@@ -687,6 +687,34 @@ function aiInitUI(){
       if(msg) msg.innerHTML = '<span style="color:var(--r);font-weight:700">❌ ' + esc(m) + '</span>';
     }finally{ modelsBtn.disabled = false; modelsBtn.textContent = oldTxt; }
   };
+  // Mã Cloudflare Worker proxy (thêm CORS) cho ai chưa có proxy
+  const workerCode = [
+    "export default {",
+    "  async fetch(req, env) {",
+    "    const ORIGIN = req.headers.get('Origin') || '*';",
+    "    const cors = {",
+    "      'Access-Control-Allow-Origin': ORIGIN,",
+    "      'Access-Control-Allow-Headers': 'authorization,content-type',",
+    "      'Access-Control-Allow-Methods': 'POST,GET,OPTIONS',",
+    "      'Vary': 'Origin'",
+    "    };",
+    "    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });",
+    "    const upstream = 'https://api.kivonel.dev' + new URL(req.url).pathname + new URL(req.url).search;",
+    "    const r = await fetch(upstream, {",
+    "      method: req.method,",
+    "      headers: { 'Content-Type': 'application/json', 'Authorization': req.headers.get('Authorization') || '' },",
+    "      body: ['GET','HEAD'].includes(req.method) ? undefined : await req.text()",
+    "    });",
+    "    const out = new Response(r.body, r);",
+    "    Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v));",
+    "    return out;",
+    "  }",
+    "}"
+  ].join("\n");
+  const wc = $("aiWorkerCode");
+  if(wc) wc.textContent = workerCode;
+  const cw = $("aiCopyWorker");
+  if(cw) cw.onclick = () => { copyText(workerCode); toast("📋 Đã sao chép mã Worker — dán vào Cloudflare Workers rồi Deploy."); };
   const auto = $("aiAuto");
   if(auto) auto.onchange = () => {
     const cfg = aiLoadCfg(); cfg.auto = auto.checked; aiSaveCfg(cfg);
