@@ -8,13 +8,14 @@ const AI_PRESETS = {
   groq:       { name: "Groq (có CORS · có gói free)", base: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
   openrouter: { name: "OpenRouter (có CORS)", base: "https://openrouter.ai/api/v1", model: "google/gemini-2.0-flash-001" },
   openai:     { name: "OpenAI (có CORS)", base: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  proxy:      { name: "🔧 Proxy Cloudflare Worker (mọi cổng API)", base: "https://ten.workers.dev/v1", model: "deepseek-v4.1-flash-1214-cb" },
   custom:     { name: "Khác (tự nhập — phải có CORS)", base: "", model: "" }
 };
 
 const aiBusy = { analyzing: false, generating: false };
 
 function aiLoadCfg(){
-  const def = { preset: "openai", base: AI_PRESETS.openai.base, model: AI_PRESETS.openai.model, key: "", auto: false };
+  const def = { preset: "gemini", base: AI_PRESETS.gemini.base, model: AI_PRESETS.gemini.model, key: "", auto: false, noKey: false, lean: true };
   try{
     const c = JSON.parse(localStorage.getItem(AI_CFG_KEY) || "null");
     if(c && typeof c === "object"){
@@ -23,7 +24,9 @@ function aiLoadCfg(){
         base: typeof c.base === "string" ? c.base : def.base,
         model: typeof c.model === "string" ? c.model : def.model,
         key: typeof c.key === "string" ? c.key : "",
-        auto: !!c.auto
+        auto: !!c.auto,
+        noKey: !!c.noKey,
+        lean: c.lean === undefined ? true : !!c.lean
       };
     }
   }catch(e){}
@@ -33,12 +36,11 @@ function aiSaveCfg(c){
   try{ localStorage.setItem(AI_CFG_KEY, JSON.stringify(c)); return true; }
   catch(e){ toast("⚠️ Không lưu được cấu hình AI (localStorage bị chặn?)."); return false; }
 }
-function aiHasKey(){ const c = aiLoadCfg(); return !!(c.key && c.base && c.model); }
-
+function aiHasKey(){ const c = aiLoadCfg(); return !!(c.base && c.model && (c.key || c.noKey)); }
 // ---------- Gọi API ----------
 async function aiFetchChat(messages, opts){
   const cfg = aiLoadCfg();
-  if(!cfg.key) throw new Error("Chưa nhập API Key — vào tab 🤖 AI Gia sư để cấu hình.");
+  if(!cfg.key && !cfg.noKey) throw new Error("Chưa nhập API Key — vào tab 🤖 AI Gia sư để cấu hình.");
   if(!cfg.base || !cfg.model) throw new Error("Chưa nhập Base URL hoặc Model trong tab 🤖 AI Gia sư.");
   const url = cfg.base.replace(/\/+$/, "") + "/chat/completions";
   const body = {
@@ -50,13 +52,12 @@ async function aiFetchChat(messages, opts){
   const ac = new AbortController();
   const tid = setTimeout(() => { try{ ac.abort(); }catch(e){} }, (opts && opts.timeout) || 90000);
   let res;
+  const headers = { "Content-Type": "application/json" };
+  if(cfg.key) headers["Authorization"] = "Bearer " + cfg.key;
   try{
     res = await fetch(url, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": "Bearer " + cfg.key
-      },
+      headers: headers,
       body: JSON.stringify(body),
       signal: ac.signal
     });
@@ -128,6 +129,8 @@ const AI_SYSTEM_PROMPT =
 
 function aiBuildPrompt(att){
   const L = [];
+  const cfg = aiLoadCfg();
+  const lean = cfg.lean !== false;
   const pct = att.total ? Math.round(att.score / att.total * 100) : 0;
   L.push("BÀI LÀM CẦN CHẨN ĐOÁN");
   L.push("- Chế độ: " + att.mode + " | Điểm: " + att.score + "/" + att.total + " (" + pct + "%) | Thời gian: " + fmtTime(att.sec) + " | Thời điểm: " + att.ts);
@@ -145,40 +148,41 @@ function aiBuildPrompt(att){
 
   L.push("");
   L.push("CÁC CÂU LÀM SAI / BỎ TRỐNG TRONG LƯỢT NÀY");
-  const wrongs = att.details.filter(d => !d.ok);
+  const wrongsAll = att.details.filter(d => !d.ok);
+  const wrongs = lean ? wrongsAll.slice(0, 10) : wrongsAll;
   if(!wrongs.length) L.push("(Không có — làm đúng hết)");
   wrongs.forEach(d => {
     const q = Q_MAP[d.id]; if(!q) return;
-    L.push("- " + d.id + " [" + d.ref + " " + (HB_MAP[d.ref] ? HB_MAP[d.ref].t : "") + " | " + LVL_NAME[d.l] + " | " + d.sec + "s"
-      + (d.changes ? " | đổi đáp án " + d.changes + " lần" : "") + (d.pick === null ? " | BỎ TRỐNG" : "") + "]");
-    L.push("  Câu hỏi: " + q[4]);
-    if(d.pick !== null && q[5][d.pick] !== undefined) L.push("  Người học chọn: " + q[5][d.pick]);
-    L.push("  Đáp án đúng: " + q[5][q[6]]);
-    if(q[7]) L.push("  Giải thích: " + q[7]);
+    L.push("- " + d.id + " [" + d.ref + " | " + LVL_NAME[d.l] + "]");
+    L.push("  Hỏi: " + aiClip(q[4], lean ? 160 : 400));
+    if(d.pick !== null && q[5][d.pick] !== undefined) L.push("  Bạn chọn: " + aiClip(q[5][d.pick], 100));
+    L.push("  Đúng: " + aiClip(q[5][q[6]], 100));
+    if(q[7] && !lean) L.push("  Giải thích: " + q[7]);
   });
+  if(wrongsAll.length > wrongs.length) L.push("(Còn " + (wrongsAll.length - wrongs.length) + " câu sai khác, đã lược bớt để tiết kiệm token)");
 
   const weakIds = Object.keys(ts).filter(id => ts[id].ok < ts[id].tot)
     .concat(g.filter(r => r.n && (r.ok / r.n) < 0.8).map(r => r.id));
-  const uniq = Array.from(new Set(weakIds)).filter(id => HB_MAP[id]);
+  const uniq = Array.from(new Set(weakIds)).filter(id => HB_MAP[id]).slice(0, lean ? 3 : 8);
   if(uniq.length){
     L.push("");
-    L.push("SỔ TAY CÁC CHUYÊN ĐỀ CẦN CHÚ Ý (nguồn kiến thức chuẩn)");
+    L.push("SỔ TAY CÁC CHUYÊN ĐỀ CẦN CHÚ Ý");
     uniq.forEach(id => {
       const h = HB_MAP[id];
       L.push("### " + id + " — " + h.t + " (Khối " + h.b + ")");
-      h.pts.forEach(p => L.push("- " + aiClip(p, 260)));
-      if(h.trap) L.push("- Bẫy dễ nhầm: " + aiClip(h.trap, 260));
+      h.pts.slice(0, lean ? 3 : 6).forEach(p => L.push("- " + aiClip(p, lean ? 160 : 260)));
+      if(h.trap) L.push("- Bẫy: " + aiClip(h.trap, lean ? 160 : 260));
     });
   }
 
   L.push("");
   L.push("Hãy trả về ĐÚNG một đối tượng JSON theo schema:");
-  L.push('{"summary":"nhận xét chung 2-3 câu, nêu rõ điểm mạnh và vấn đề chính","strengths":["..."],'
-    + '"weakTopics":[{"id":"s02","name":"tên chuyên đề","why":"vì sao yếu, dẫn chứng từ câu sai"}],'
-    + '"gaps":["kiến thức/mốc sự kiện còn thiếu hoặc hay nhầm"],'
-    + '"plan":[{"title":"việc cần làm","detail":"cách làm cụ thể"}],'
+  L.push('{"summary":"nhận xét chung 2-3 câu","strengths":["..."],'
+    + '"weakTopics":[{"id":"s02","why":"vì sao yếu, dẫn chứng"}],'
+    + '"gaps":["kiến thức còn thiếu"],'
+    + '"plan":["việc cần làm"],'
     + '"focus":["s02","s05"]}');
-  L.push("Trong đó weakTopics chỉ dùng id s01..s15; gaps nêu cụ thể (vd: nhầm Hội nghị TW 6 (3/1939) với TW 8 (5/1941)); plan 3-5 bước; focus 1-3 mã chuyên đề nên luyện ngay.");
+  L.push("Trong đó weakTopics chỉ dùng id s01..s15; plan 3-5 bước ngắn; focus 1-3 mã chuyên đề nên luyện ngay. Trả lời ngắn gọn.");
   return L.join("\n");
 }
 
@@ -251,7 +255,7 @@ async function aiAnalyzeAttempt(attIdx, opts){
   const att = ST.attempts[attIdx];
   if(!att){ toast("Không tìm thấy lượt làm nào."); return null; }
   const cfg = aiLoadCfg();
-  if(!cfg.key){ toast("Chưa có API Key — vào tab 🤖 AI Gia sư để cấu hình."); return null; }
+  if(!cfg.key && !cfg.noKey){ toast("Chưa có API Key — vào tab 🤖 AI Gia sư để cấu hình."); return null; }
   if(aiBusy.analyzing){ toast("⏳ AI đang phân tích, chờ chút nhé."); return null; }
   aiBusy.analyzing = true;
   aiLastErr = "";
@@ -323,25 +327,24 @@ function aiBuildGenPrompt(topicId, count, lvlWanted, extraFocus){
   const L = [];
   L.push("Chuyên đề: " + h.id + " — " + h.t + " (Khối " + h.b + ")");
   L.push("Kiến thức chuẩn (Sổ tay):");
-  h.pts.forEach(p => L.push("- " + aiClip(p, 320)));
-  if(h.trap) L.push("Bẫy dễ nhầm: " + aiClip(h.trap, 320));
-  const stems = ALL_QS.filter(q => q[3] === topicId).map(q => aiClip(q[4], 140)).slice(0, 24);
+  h.pts.slice(0, 5).forEach(p => L.push("- " + aiClip(p, 200)));
+  if(h.trap) L.push("Bẫy dễ nhầm: " + aiClip(h.trap, 200));
+  const stems = ALL_QS.filter(q => q[3] === topicId).map(q => aiClip(q[4], 110)).slice(0, 12);
   if(stems.length){
     L.push("");
-    L.push("Các câu ĐÃ CÓ trong kho cho chuyên đề này (không được trùng câu hoặc trùng ý hỏi):");
+    L.push("Câu ĐÃ CÓ (không trùng ý):");
     stems.forEach(s => L.push("- " + s));
   }
   L.push("");
-  L.push("Yêu cầu: viết đúng " + count + " câu hỏi trắc nghiệm tiếng Việt, mỗi câu 4 đáp án (A–D), chỉ 1 đáp án đúng, 3 phương án nhiễu hợp lý.");
-  L.push("- Bám sát nội dung Sổ tay ở trên; không câu mẹo, không dùng đáp án kiểu \"tất cả các phương án trên\" / \"không có phương án nào\", không cần hình ảnh.");
-  L.push("- Câu hỏi rõ ràng, một ý; đáp án không quá dài; giải thích 1–2 câu nêu vì sao đúng.");
-  if(lvlWanted === 0) L.push("- Mức độ: NHỚ (hỏi mốc thời gian, sự kiện, tên văn kiện, nhân vật).");
-  else if(lvlWanted === 1) L.push("- Mức độ: HIỂU (hỏi nội dung, ý nghĩa, nguyên nhân, so sánh).");
-  else if(lvlWanted === 2) L.push("- Mức độ: VẬN DỤNG (tình huống, liên hệ, phân tích).");
-  else L.push("- Mức độ: trộn đều Nhớ (level 0), Hiểu (level 1), Vận dụng (level 2).");
-  if(extraFocus) L.push("- Người học đang yếu các nội dung: " + extraFocus + " — hãy ra câu nhắm trực tiếp vào các lỗ hổng này.");
+  L.push("Viết đúng " + count + " câu trắc nghiệm tiếng Việt, 4 đáp án, 1 đáp án đúng, 3 phương án nhiễu hợp lý.");
+  L.push("- Bám Sổ tay; không câu mẹo, không 'tất cả các phương án', không hình ảnh; đáp án ngắn; giải thích 1 câu.");
+  if(lvlWanted === 0) L.push("- Mức NHỚ (mốc thời gian, sự kiện, văn kiện, nhân vật).");
+  else if(lvlWanted === 1) L.push("- Mức HIỂU (nội dung, ý nghĩa, nguyên nhân, so sánh).");
+  else if(lvlWanted === 2) L.push("- Mức VẬN DỤNG (tình huống, liên hệ, phân tích).");
+  else L.push("- Trộn đều Nhớ (0), Hiểu (1), Vận dụng (2).");
+  if(extraFocus) L.push("- Người học yếu: " + aiClip(extraFocus, 300) + " — nhắm vào lỗ hổng này.");
   L.push("");
-  L.push("Trả về ĐÚNG một đối tượng JSON: {\"questions\":[{\"q\":\"nội dung câu hỏi\",\"options\":[\"đáp án A\",\"đáp án B\",\"đáp án C\",\"đáp án D\"],\"ans\":0,\"level\":0,\"explain\":\"giải thích ngắn\"}]}");
+  L.push("Trả về ĐÚNG JSON: {\"questions\":[{\"q\":\"...\",\"options\":[\"A\",\"B\",\"C\",\"D\"],\"ans\":0,\"level\":0,\"explain\":\"...\"}]}");
   return L.join("\n");
 }
 
@@ -509,12 +512,12 @@ function aiRenderReview(attIdx, errMsg){
   const busy = aiBusy.analyzing;
   const cfg = aiLoadCfg();
   let h = "";
-  if(!cfg.key && !d) h += '<div style="color:var(--mut)">Chưa cấu hình API Key. Vào tab <strong>🤖 AI Gia sư</strong> để nhập (khóa chỉ lưu trên máy này, không đưa lên GitHub).</div>';
+  if(!aiHasKey() && !d) h += '<div style="color:var(--mut)">Chưa cấu hình API Key. Vào tab <strong>🤖 AI Gia sư</strong> để nhập (khóa chỉ lưu trên máy này, không đưa lên GitHub).</div>';
   if(errMsg) h += '<div class="ab no" style="margin-bottom:8px">❌ ' + esc(errMsg) + '</div>';
   if(d){
     if(d.model) h += '<div style="font-size:12px;color:var(--mut);margin-bottom:8px">Model: ' + esc(d.model) + ' · Lưu lúc ' + new Date(d.ts).toLocaleString("vi-VN") + (d.qids && d.qids.length ? ' · Đã tạo ' + esc(d.qids.join(", ")) : '') + '</div>';
     h += aiDiagHtml(d);
-  } else if(!busy && cfg.key){
+  } else if(!busy && aiHasKey()){
     h += '<div style="color:var(--mut);margin-top:6px">Bấm <strong>🤖 Phân tích ngay</strong> để AI chỉ ra chỗ còn yếu/thiếu và cách giải quyết. Kết quả được lưu theo lượt làm này.</div>';
   }
   if(busy) h += '<div style="color:var(--mut);margin-top:6px">⏳ AI đang phân tích bài làm...</div>';
@@ -544,9 +547,11 @@ function aiRenderTab(skipCfg){
     if($("aiModel")) $("aiModel").value = cfg.model;
     if($("aiKey")) $("aiKey").value = cfg.key;
     if($("aiAuto")) $("aiAuto").checked = cfg.auto;
+    if($("aiLean")) $("aiLean").checked = cfg.lean !== false;
+    if($("aiNoKey")) $("aiNoKey").checked = !!cfg.noKey;
   }
   if($("aiState")){
-    const on = !!(cfg.key && cfg.base && cfg.model);
+    const on = aiHasKey();
     $("aiState").textContent = on ? "Đã kết nối · " + cfg.model : "Chưa cấu hình";
     $("aiState").className = "pill " + (on ? "pg" : "pr");
   }
@@ -635,9 +640,12 @@ function aiInitUI(){
       base: ($("aiBase").value || "").trim(),
       model: ($("aiModel").value || "").trim(),
       key: ($("aiKey").value || "").trim(),
-      auto: $("aiAuto") ? $("aiAuto").checked : false
+      auto: $("aiAuto") ? $("aiAuto").checked : false,
+      noKey: $("aiNoKey") ? $("aiNoKey").checked : false,
+      lean: $("aiLean") ? $("aiLean").checked : true
     };
     if(cfg.base && !/^https?:\/\//i.test(cfg.base)){ toast("❌ Base URL phải bắt đầu bằng https://"); return; }
+    if(!cfg.noKey && !cfg.key && (cfg.base && !/workers\.dev/i.test(cfg.base))){ toast("⚠️ Chưa có API Key — nếu dùng Worker giấu key thì tick ô 'Giấu API Key trong Worker'."); return; }
     if(aiSaveCfg(cfg)){
       toast("💾 Đã lưu cấu hình AI (chỉ trên máy này).");
       aiRenderTab();
@@ -669,10 +677,12 @@ function aiInitUI(){
   if(modelsBtn) modelsBtn.onclick = async () => {
     const msg = $("aiCfgMsg");
     const cfg = aiLoadCfg();
-    if(!cfg.key || !cfg.base){ toast("Nhập Base URL + API Key rồi bấm Lưu cấu hình trước."); return; }
+    if(!cfg.base){ toast("Nhập Base URL rồi bấm Lưu cấu hình trước."); return; }
+    if(!cfg.key && !cfg.noKey){ toast("Nhập API Key (hoặc tick ô giấu key trong Worker) rồi lưu cấu hình."); return; }
     modelsBtn.disabled = true; const oldTxt = modelsBtn.textContent; modelsBtn.textContent = "⏳";
     try{
-      const res = await fetch(cfg.base.replace(/\/+$/, "") + "/models", { headers: { "Authorization": "Bearer " + cfg.key } });
+      const mh = cfg.key ? { "Authorization": "Bearer " + cfg.key } : {};
+      const res = await fetch(cfg.base.replace(/\/+$/, "") + "/models", { headers: mh });
       if(!res.ok) throw new Error("HTTP " + res.status);
       const j = await res.json();
       const ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).map(s => String(s).replace(/^models\//, ""));
@@ -686,22 +696,28 @@ function aiInitUI(){
       if(msg) msg.innerHTML = '<span style="color:var(--r);font-weight:700">❌ ' + esc(m) + '</span>';
     }finally{ modelsBtn.disabled = false; modelsBtn.textContent = oldTxt; }
   };
-  // Mã Cloudflare Worker proxy (thêm CORS) cho ai chưa có proxy
+  // Mã Cloudflare Worker proxy (thêm CORS; tùy chọn giấu API key trong Worker)
   const workerCode = [
+    "// Cloudflare Worker — CORS proxy cho Lich Su Dang (nhan/nha cung cap tuy y)",
+    "// Chỉnh 2 dòng UPSTREAM và SECRET dưới đây rồi Deploy.",
+    "const UPSTREAM = 'https://api.kivonel.dev';   // đổi thành cổng API của bạn (không kèm /v1)",
+    "const SECRET   = '';                          // dán key API vào đây để GIẤU key; để '' nếu client tự gửi key",
+    "",
     "export default {",
-    "  async fetch(req, env) {",
-    "    const ORIGIN = req.headers.get('Origin') || '*';",
+    "  async fetch(req) {",
+    "    const u = new URL(req.url);",
     "    const cors = {",
-    "      'Access-Control-Allow-Origin': ORIGIN,",
+    "      'Access-Control-Allow-Origin': req.headers.get('Origin') || '*',",
     "      'Access-Control-Allow-Headers': 'authorization,content-type',",
     "      'Access-Control-Allow-Methods': 'POST,GET,OPTIONS',",
     "      'Vary': 'Origin'",
     "    };",
     "    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });",
-    "    const upstream = 'https://api.kivonel.dev' + new URL(req.url).pathname + new URL(req.url).search;",
-    "    const r = await fetch(upstream, {",
+    "    const h = { 'Content-Type': 'application/json' };",
+    "    h['Authorization'] = SECRET ? 'Bearer ' + SECRET : (req.headers.get('Authorization') || '');",
+    "    const r = await fetch(UPSTREAM + u.pathname + u.search, {",
     "      method: req.method,",
-    "      headers: { 'Content-Type': 'application/json', 'Authorization': req.headers.get('Authorization') || '' },",
+    "      headers: h,",
     "      body: ['GET','HEAD'].includes(req.method) ? undefined : await req.text()",
     "    });",
     "    const out = new Response(r.body, r);",
@@ -718,6 +734,16 @@ function aiInitUI(){
   if(auto) auto.onchange = () => {
     const cfg = aiLoadCfg(); cfg.auto = auto.checked; aiSaveCfg(cfg);
     toast(cfg.auto ? "🤖 Sẽ tự chẩn đoán AI sau mỗi lần nộp bài." : "Đã tắt tự động chẩn đoán.");
+  };
+  const leanEl = $("aiLean");
+  if(leanEl) leanEl.onchange = () => {
+    const cfg = aiLoadCfg(); cfg.lean = leanEl.checked; aiSaveCfg(cfg);
+    toast(cfg.lean ? "🪶 Đã bật tiết kiệm token — gửi ít dữ liệu hơn." : "Đã tắt tiết kiệm token — AI nhận đủ dữ liệu hơn.");
+  };
+  const nkEl = $("aiNoKey");
+  if(nkEl) nkEl.onchange = () => {
+    const cfg = aiLoadCfg(); cfg.noKey = nkEl.checked; aiSaveCfg(cfg);
+    if(cfg.noKey) toast("🔒 Sẽ không gửi API Key từ trình duyệt — Worker phải tự gắn key (SECRET).");
   };
   const sel = $("aiAttSel");
   if(sel) sel.onchange = () => {
@@ -742,7 +768,7 @@ function aiInitUI(){
 function aiAfterSubmit(attIdx){
   const cfg = aiLoadCfg();
   aiRenderReview(attIdx);
-  if(cfg.auto && cfg.key && cfg.base && cfg.model){
+  if(cfg.auto && cfg.base && cfg.model && (cfg.key || cfg.noKey)){
     // Lưu ý: gọi chính bằng sự kiện nộp bài — không cần người dùng bấm
     setTimeout(() => { aiAnalyzeAttempt(attIdx, { silent: false }); }, 300);
   }
