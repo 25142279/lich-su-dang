@@ -4,11 +4,11 @@
 
 const AI_CFG_KEY = "lsd_ai_cfg";
 const AI_PRESETS = {
-  openai:     { name: "OpenAI",                    base: "https://api.openai.com/v1",                                   model: "gpt-4o-mini" },
-  gemini:     { name: "Google Gemini (OpenAI-compat)", base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.0-flash" },
-  openrouter: { name: "OpenRouter",                base: "https://openrouter.ai/api/v1",                                model: "google/gemini-2.0-flash-001" },
-  groq:       { name: "Groq",                      base: "https://api.groq.com/openai/v1",                              model: "llama-3.3-70b-versatile" },
-  custom:     { name: "Khác (tự nhập)",            base: "",                                                            model: "" }
+  gemini:     { name: "Google Gemini (khuyên dùng · có CORS)", base: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-2.0-flash" },
+  groq:       { name: "Groq (có CORS · có gói free)", base: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },
+  openrouter: { name: "OpenRouter (có CORS)", base: "https://openrouter.ai/api/v1", model: "google/gemini-2.0-flash-001" },
+  openai:     { name: "OpenAI (có CORS)", base: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  custom:     { name: "Khác (tự nhập — phải có CORS)", base: "", model: "" }
 };
 
 const aiBusy = { analyzing: false, generating: false };
@@ -64,7 +64,9 @@ async function aiFetchChat(messages, opts){
   }catch(err){
     clearTimeout(tid);
     if(err && err.name === "AbortError") throw new Error("Hết thời gian chờ API (quá 90 giây).");
-    throw new Error("Không kết nối được API (kiểm tra mạng, Base URL, hoặc nhà cung cấp chặn gọi từ trình duyệt/CORS).");
+    throw new Error("Trình duyệt chặn kết nối (CORS) hoặc không tới được máy chủ. "
+      + "Nhiều cổng API trung gian không cho phép gọi thẳng từ web — hãy dùng nhà cung cấp có CORS (Google Gemini, Groq, OpenRouter, OpenAI) hoặc tự dựng proxy. "
+      + "(Lưu ý: nếu key sai thì vẫn ra lỗi này vì trình duyệt không đọc được phản hồi.)");
   }
   clearTimeout(tid);
   const txt = await res.text();
@@ -662,6 +664,28 @@ function aiInitUI(){
     }finally{
       testBtn.disabled = false; testBtn.textContent = old;
     }
+  };
+  // Lấy danh sách model từ /models (giúp chọn đúng tên model)
+  const modelsBtn = $("aiModels");
+  if(modelsBtn) modelsBtn.onclick = async () => {
+    const msg = $("aiCfgMsg");
+    const cfg = aiLoadCfg();
+    if(!cfg.key || !cfg.base){ toast("Nhập Base URL + API Key rồi bấm Lưu cấu hình trước."); return; }
+    modelsBtn.disabled = true; const oldTxt = modelsBtn.textContent; modelsBtn.textContent = "⏳";
+    try{
+      const res = await fetch(cfg.base.replace(/\/+$/, "") + "/models", { headers: { "Authorization": "Bearer " + cfg.key } });
+      if(!res.ok) throw new Error("HTTP " + res.status);
+      const j = await res.json();
+      const ids = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean).map(s => String(s).replace(/^models\//, ""));
+      if(!ids.length) throw new Error("danh sách rỗng");
+      const dl = $("aiModelList");
+      if(dl) dl.innerHTML = ids.map(id => '<option value="' + escA(id) + '"></option>').join("");
+      if(msg) msg.innerHTML = '<span style="color:var(--g);font-weight:700">✅ Tìm thấy ' + ids.length + ' model</span> — bấm vào ô Model để chọn (vd: ' + esc(ids.slice(0, 3).join(", ")) + ')';
+      toast("✅ Đã tải " + ids.length + " model — bấm vào ô Model để chọn.");
+    }catch(err){
+      const m = err && err.name === "TypeError" ? "Không gọi được /models (CORS?) — nhà cung cấp này có thể không cho gọi từ trình duyệt." : (err.message || "Lỗi");
+      if(msg) msg.innerHTML = '<span style="color:var(--r);font-weight:700">❌ ' + esc(m) + '</span>';
+    }finally{ modelsBtn.disabled = false; modelsBtn.textContent = oldTxt; }
   };
   const auto = $("aiAuto");
   if(auto) auto.onchange = () => {

@@ -353,9 +353,10 @@
         <div class="aiCfgGrid">
           <label>Nhà cung cấp<select id="aiPreset" class="slc"></select></label>
           <label>Base URL<input type="url" id="aiBase" class="srch" placeholder="https://api.openai.com/v1" autocomplete="off" /></label>
-          <label>Model<input type="text" id="aiModel" class="srch" placeholder="gpt-4o-mini" autocomplete="off" /></label>
+          <label>Model<div class="row" style="gap:6px;flex-wrap:nowrap"><input type="text" id="aiModel" class="srch" list="aiModelList" placeholder="gpt-4o-mini" autocomplete="off" /><button type="button" class="btn bsm" id="aiModels" title="Lấy danh sách model từ nhà cung cấp">🔎</button></div></label>
           <label>API Key<input type="password" id="aiKey" class="srch" placeholder="sk-..." autocomplete="off" /></label>
         </div>
+        <datalist id="aiModelList"></datalist>
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn bp" id="aiSave">💾 Lưu cấu hình</button>
           <button type="button" class="btn bn" id="aiTest">🔌 Kiểm tra kết nối</button>
